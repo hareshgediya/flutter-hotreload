@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"crypto/sha1"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,6 +32,21 @@ func hashFile(path string) ([]byte, error) {
 	return h.Sum(nil), nil
 }
 
+func printHelp() {
+	fmt.Println("\n📋 Flutter run key commands:")
+	fmt.Println("  r  Hot reload. 🔥🔥🔥")
+	fmt.Println("  R  Hot restart.")
+	fmt.Println("  h  List all available interactive commands.")
+	fmt.Println("  d  Detach (terminate \"flutter-hotreload\" but leave application running).")
+	fmt.Println("  c  Clear the screen.")
+	fmt.Println("  q  Quit (terminate the application on the device).")
+	fmt.Println()
+}
+
+func clearScreen() {
+	fmt.Print("\033[H\033[2J")
+}
+
 func main() {
 	// Start flutter run
 	cmd := exec.Command("flutter", "run")
@@ -47,17 +64,38 @@ func main() {
 
 	fmt.Println("🚀 flutter run started")
 	fmt.Println("👀 Watching for content changes in lib/")
+	printHelp()
+
+	// Channel for keyboard input
+	keyPress := make(chan string, 10)
+
+	// Goroutine to read keyboard input using buffered reader
+	go func() {
+		scanner := bufio.NewScanner(os.Stdin)
+		for scanner.Scan() {
+			input := strings.TrimSpace(scanner.Text())
+			if len(input) > 0 {
+				keyPress <- input
+			}
+		}
+	}()
 
 	// Catch Ctrl+C
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGINT, syscall.SIGTERM)
 
-	go func() {
-		<-sig
+	cleanup := func() {
 		fmt.Println("\n🛑 Stopping flutter…")
+		stdin.Write([]byte("q\n"))
+		time.Sleep(500 * time.Millisecond)
 		cmd.Process.Signal(syscall.SIGTERM)
 		cmd.Wait()
 		os.Exit(0)
+	}
+
+	go func() {
+		<-sig
+		cleanup()
 	}()
 
 	// FS Notify watcher
@@ -88,6 +126,28 @@ func main() {
 
 	for {
 		select {
+		case key := <-keyPress:
+			switch key {
+			case "r":
+				stdin.Write([]byte("r\n"))
+				fmt.Println("🔥 Manual hot reload triggered")
+			case "R":
+				stdin.Write([]byte("R\n"))
+				fmt.Println("♻️  Hot restart triggered")
+			case "h":
+				printHelp()
+			case "d":
+				fmt.Println("\n🔌 Detached. Application is still running on the device.")
+				os.Exit(0)
+			case "c":
+				clearScreen()
+				fmt.Println("🚀 flutter run started")
+				fmt.Println("👀 Watching for content changes in lib/")
+				printHelp()
+			case "q":
+				cleanup()
+			}
+
 		case event := <-watcher.Events:
 			if filepath.Ext(event.Name) == ".dart" &&
 				(event.Op&(fsnotify.Write|fsnotify.Create) != 0) {

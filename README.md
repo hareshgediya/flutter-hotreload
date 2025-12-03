@@ -122,6 +122,26 @@ Or using the alias:
 far
 ```
 
+### Interactive Key Commands
+
+While `flutter-hotreload` is running, you can use the following interactive commands:
+
+| Key | Command | Description |
+|-----|---------|-------------|
+| `r` | Hot reload | 🔥🔥🔥 Manually trigger a hot reload |
+| `R` | Hot restart | Restart the Flutter application |
+| `h` | Help | List all available interactive commands |
+| `d` | Detach | Terminate `flutter-hotreload` but leave the application running |
+| `c` | Clear screen | Clear the terminal screen |
+| `q` | Quit | Terminate the application on the device |
+
+**How to use:** Type the command character and press **Enter**. For example, to manually trigger a hot reload, type `r` and press Enter.
+
+These commands work just like the default `flutter run` commands, allowing you to manually control your Flutter application while the tool automatically watches for file changes.
+
+**Note:** The tool will automatically trigger hot reload when it detects changes to `.dart` files in the `lib/` directory, but you can also manually trigger reloads using the `r` key.
+
+
 ## Uninstall
 
 To remove the globally installed tool:
